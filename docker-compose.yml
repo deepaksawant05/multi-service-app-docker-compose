@@ -1,0 +1,43 @@
+version: "3.9"
+
+networks:
+  app_net:
+    driver: bridge
+
+volumes:
+  pg_data:
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: postgres_db
+    restart: always
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: ./app
+    container_name: flask_app
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    networks:
+      - app_net
+    ports:
+      - "5000:5000"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
